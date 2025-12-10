@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000"/>
+  <!-- Orbital paths -->
+  <ellipse cx="256" cy="256" rx="186" ry="106" fill="none" stroke="#334" stroke-width="2" transform="rotate(-20 256 256)"/>
+  <ellipse cx="256" cy="256" rx="133" ry="66" fill="none" stroke="#334" stroke-width="2" transform="rotate(30 256 256)"/>
+  <!-- Central body (orange) -->
+  <circle cx="256" cy="256" r="64" fill="#ff9664"/>
+  <!-- Orbiting body 1 (blue) -->
+  <circle cx="106" cy="213" r="32" fill="#6496ff"/>
+  <!-- Orbiting body 2 (green) -->
+  <circle cx="386" cy="320" r="21" fill="#64ff96"/>
+</svg>
