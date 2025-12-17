@@ -1,0 +1,179 @@
+// Forces and Newton's Laws of Motion - Index Page
+// Navigate to individual demos
+
+<div class="container">
+  <h1>Forces and Newton's Laws of Motion</h1>
+
+  <p class="intro">
+    A <strong>force</strong> is a vector that causes an object with mass to accelerate.
+    These interactive demos explore the fundamental concepts of forces and Newton's three laws of motion.
+  </p>
+
+  <div class="demos">
+    <a href="/3-forces/01-intro" class="demo-card">
+      <span class="number">01</span>
+      <div class="content">
+        <h2>Introduction to Forces</h2>
+        <p>What is a force? Click and drag to apply forces to a ball and see how vectors cause acceleration.</p>
+      </div>
+    </a>
+
+    <a href="/3-forces/02-first-law" class="demo-card">
+      <span class="number">02</span>
+      <div class="content">
+        <h2>Newton's First Law: Inertia</h2>
+        <p>An object at rest stays at rest. An object in motion stays in motion. Unless acted upon by an unbalanced force.</p>
+      </div>
+    </a>
+
+    <a href="/3-forces/03-second-law" class="demo-card">
+      <span class="number">03</span>
+      <div class="content">
+        <h2>Newton's Second Law: F = ma</h2>
+        <p>Force equals mass times acceleration. See how the same force affects objects of different masses.</p>
+      </div>
+    </a>
+
+    <a href="/3-forces/04-gravity-wind" class="demo-card">
+      <span class="number">04</span>
+      <div class="content">
+        <h2>Gravity and Wind</h2>
+        <p>Simulate gravity (constant downward force) and wind (variable horizontal force) acting on multiple balls.</p>
+      </div>
+    </a>
+
+    <a href="/3-forces/05-combined-forces" class="demo-card">
+      <span class="number">05</span>
+      <div class="content">
+        <h2>Force Accumulation</h2>
+        <p>Multiple forces combine as vectors. Toggle different forces and see how the net force determines acceleration.</p>
+      </div>
+    </a>
+  </div>
+
+  <div class="concepts">
+    <h3>Key Concepts</h3>
+    <ul>
+      <li><strong>Force as a Vector:</strong> Forces have both magnitude and direction</li>
+      <li><strong>Newton's First Law:</strong> Objects resist changes to their state of motion (inertia)</li>
+      <li><strong>Newton's Second Law:</strong> F = ma — acceleration is proportional to force and inversely proportional to mass</li>
+      <li><strong>Force Accumulation:</strong> Multiple forces add up as vectors to produce a net force</li>
+      <li><strong>Weight:</strong> The force of gravity on an object (W = mg)</li>
+    </ul>
+  </div>
+</div>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 20px;
+    color: #e0e0e0;
+  }
+
+  h1 {
+    color: #fff;
+    font-size: 2.2em;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  .intro {
+    text-align: center;
+    color: #a0a0a0;
+    font-size: 1.1em;
+    margin-bottom: 40px;
+    line-height: 1.6;
+  }
+
+  .intro strong {
+    color: #64b5f6;
+  }
+
+  .demos {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .demo-card {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 20px;
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.2s ease;
+  }
+
+  .demo-card:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(100, 181, 246, 0.5);
+    transform: translateX(8px);
+  }
+
+  .number {
+    font-size: 2em;
+    font-weight: bold;
+    color: rgba(100, 181, 246, 0.5);
+    margin-right: 20px;
+    min-width: 50px;
+    text-align: center;
+  }
+
+  .demo-card:hover .number {
+    color: rgba(100, 181, 246, 1);
+  }
+
+  .content h2 {
+    color: #fff;
+    font-size: 1.3em;
+    margin: 0 0 8px 0;
+  }
+
+  .content p {
+    color: #a0a0a0;
+    margin: 0;
+    font-size: 0.95em;
+    line-height: 1.4;
+  }
+
+  .concepts {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 24px;
+  }
+
+  .concepts h3 {
+    color: #64b5f6;
+    margin: 0 0 16px 0;
+    font-size: 1.1em;
+  }
+
+  .concepts ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .concepts li {
+    color: #b0b0b0;
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+
+  .concepts strong {
+    color: #e0e0e0;
+  }
+</style>

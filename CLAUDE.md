@@ -13,6 +13,17 @@ bun run start     # Run built production server (node --enable-source-maps ./dis
 
 Use `bun install` for dependencies (not npm/yarn/pnpm).
 
+## Main Development Focus
+
+**Primary file**: `src/routes/_demos/n-body/app/+page.marko`
+
+This is the main n-body gravitational simulation with:
+- Pan/zoom camera system (scroll to zoom, right-drag to pan)
+- Click to add bodies with random mass/velocity
+- Minimap showing full simulation bounds with viewport indicator
+- Trail rendering for body paths
+- Center of mass indicator
+
 ## Architecture
 
 This is a **Marko 6** application using **@marko/run** for file-based routing and **p5.js** for canvas-based physics simulations.
@@ -32,32 +43,24 @@ This is a **Marko 6** application using **@marko/run** for file-based routing an
 
 **Custom Tags**: Reusable components in `src/tags/`. Auto-discovered by Marko (e.g., `<mouse-mask/>` uses `src/tags/mouse-mask.marko`).
 
-### Project Structure
+### N-Body Simulation Architecture (n-body/app)
 
-```
-src/
-├── routes/           # File-based routing
-│   ├── +layout.marko # Root layout (PWA shell)
-│   ├── +page.marko   # Home page
-│   └── _demos/       # Demo simulations
-│       ├── 01-n-two-body/   # Two-body gravity simulation
-│       └── n-body/          # Multi-body simulations with pan/zoom
-└── tags/             # Reusable Marko components
-```
+Uses p5.js in instance mode with camera transforms:
 
-### N-Body Simulation Pattern
+```javascript
+// Coordinate systems
+screenToWorld(sx, sy)  // Convert screen → world coords
+worldToScreen(wx, wy)  // Convert world → screen coords
 
-Demos use p5.js in instance mode with a canvas ref:
-```marko
-client import p5 from "p5";
-<canvas/canvasThing/>
-<script>
-  new p5((p) => {
-    p.setup = () => {
-      p.createCanvas(window.innerWidth, window.innerHeight, canvasThing());
-    };
-  });
-</script>
+// Camera state
+zoom, camX, camY       // Viewport transform parameters
+
+// Physics loop (in p.draw)
+1. Calculate gravitational forces: F = G * m1 * m2 / r²
+2. Update velocities: vel += acceleration * dt
+3. Update positions: pos += vel * dt
+4. Render trails, bodies, velocity vectors, minimap
 ```
 
-Physics loop: Calculate gravitational forces between all body pairs → update velocities → update positions → render trails and bodies.
+Body structure: `{ pos: Vector, vel: Vector, mass: number, color: [r,g,b], trail: Vector[] }`
+- for marko project remember https://markojs.com/llms.txt

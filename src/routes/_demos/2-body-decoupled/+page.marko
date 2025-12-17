@@ -1,0 +1,307 @@
+// Decoupled 2-body simulation
+// Physics loop and render loop are separate
+
+client import p5 from "p5"
+
+<canvas/canvasRef/>
+
+<let/physicsRate=60/>  // Physics updates per second
+<let/renderFps=0/>     // Actual render FPS (measured)
+<let/physicsTicks=0/>  // Physics ticks counter
+
+// Shared state between physics and render
+<let/bodies=[
+  { x: -100, y: 0, vx: 0, vy: 2, mass: 1000, color: [100, 150, 255] },
+  { x: 100, y: 0, vx: 0, vy: -2, mass: 1000, color: [255, 150, 100] },
+]/>
+
+<let/trails=[[], []]/>
+<const/maxTrailLength=200/>
+<const/G=1/>  // Gravitational constant
+
+// ============================================
+// PHYSICS LOOP - runs at fixed timestep
+// ============================================
+<script>
+  let physicsInterval = null;
+
+  function physicsStep() {
+    const dt = 1 / physicsRate;
+
+    // Calculate gravitational forces between bodies
+    const dx = bodies[1].x - bodies[0].x;
+    const dy = bodies[1].y - bodies[0].y;
+    const distSq = dx * dx + dy * dy;
+    const dist = Math.sqrt(distSq);
+
+    // Prevent division by zero / collision
+    if (dist < 10) return;
+
+    // F = G * m1 * m2 / r^2
+    const force = G * bodies[0].mass * bodies[1].mass / distSq;
+
+    // Normalize direction
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    // Apply forces (F = ma, so a = F/m)
+    const a0 = force / bodies[0].mass;
+    const a1 = force / bodies[1].mass;
+
+    // Update velocities
+    bodies[0].vx += nx * a0 * dt;
+    bodies[0].vy += ny * a0 * dt;
+    bodies[1].vx -= nx * a1 * dt;
+    bodies[1].vy -= ny * a1 * dt;
+
+    // Update positions
+    bodies[0].x += bodies[0].vx * dt;
+    bodies[0].y += bodies[0].vy * dt;
+    bodies[1].x += bodies[1].vx * dt;
+    bodies[1].y += bodies[1].vy * dt;
+
+    // Record trails
+    trails[0].push({ x: bodies[0].x, y: bodies[0].y });
+    trails[1].push({ x: bodies[1].x, y: bodies[1].y });
+
+    if (trails[0].length > maxTrailLength) trails[0].shift();
+    if (trails[1].length > maxTrailLength) trails[1].shift();
+
+    physicsTicks++;
+  }
+
+  function startPhysics() {
+    if (physicsInterval) clearInterval(physicsInterval);
+    physicsInterval = setInterval(physicsStep, 1000 / physicsRate);
+  }
+
+  function stopPhysics() {
+    if (physicsInterval) {
+      clearInterval(physicsInterval);
+      physicsInterval = null;
+    }
+  }
+</script>
+
+// ============================================
+// RENDER LOOP - runs at display refresh rate
+// ============================================
+<script>
+  let p = null;
+  let lastFrameTime = 0;
+  let frameCount = 0;
+
+  function setupP5() {
+    const canvas = canvasRef();
+    if (!canvas || !p5) return;
+
+    p = new p5((sketch) => {
+      sketch.setup = () => {
+        sketch.createCanvas(800, 600, sketch.P2D, canvas);
+        sketch.frameRate(60);
+        lastFrameTime = performance.now();
+      };
+
+      // RENDER LOOP - only draws, no physics!
+      sketch.draw = () => {
+        // Measure actual FPS
+        frameCount++;
+        const now = performance.now();
+        if (now - lastFrameTime >= 1000) {
+          renderFps = frameCount;
+          frameCount = 0;
+          lastFrameTime = now;
+        }
+
+        sketch.background(10, 10, 20);
+        sketch.translate(sketch.width / 2, sketch.height / 2);
+
+        // Draw trails
+        for (let i = 0; i < 2; i++) {
+          const trail = trails[i];
+          const body = bodies[i];
+
+          sketch.noFill();
+          sketch.beginShape();
+          for (let j = 0; j < trail.length; j++) {
+            const alpha = (j / trail.length) * 150;
+            sketch.stroke(body.color[0], body.color[1], body.color[2], alpha);
+            sketch.vertex(trail[j].x, trail[j].y);
+          }
+          sketch.endShape();
+        }
+
+        // Draw bodies
+        for (const body of bodies) {
+          const radius = Math.sqrt(body.mass) / 2;
+          sketch.fill(body.color[0], body.color[1], body.color[2]);
+          sketch.noStroke();
+          sketch.ellipse(body.x, body.y, radius, radius);
+
+          // Draw velocity vector
+          sketch.stroke(body.color[0], body.color[1], body.color[2], 100);
+          sketch.strokeWeight(2);
+          sketch.line(body.x, body.y, body.x + body.vx * 20, body.y + body.vy * 20);
+        }
+
+        // Draw center of mass
+        const totalMass = bodies[0].mass + bodies[1].mass;
+        const comX = (bodies[0].x * bodies[0].mass + bodies[1].x * bodies[1].mass) / totalMass;
+        const comY = (bodies[0].y * bodies[0].mass + bodies[1].y * bodies[1].mass) / totalMass;
+
+        sketch.stroke(255, 255, 0, 100);
+        sketch.strokeWeight(1);
+        sketch.noFill();
+        sketch.ellipse(comX, comY, 10, 10);
+        sketch.line(comX - 8, comY, comX + 8, comY);
+        sketch.line(comX, comY - 8, comX, comY + 8);
+      };
+    });
+  }
+</script>
+
+// ============================================
+// LIFECYCLE
+// ============================================
+<script>
+  $effect(() => {
+    setupP5();
+    startPhysics();
+
+    return () => {
+      stopPhysics();
+      if (p) p.remove();
+    };
+  });
+</script>
+
+// ============================================
+// UI CONTROLS
+// ============================================
+<div class="container">
+  <canvas/>
+
+  <div class="controls">
+    <h3>Decoupled Physics/Render Demo</h3>
+
+    <div class="stats">
+      <div>Render FPS: <span class="value">${renderFps}</span></div>
+      <div>Physics Rate: <span class="value">${physicsRate} Hz</span></div>
+      <div>Physics Ticks: <span class="value">${physicsTicks}</span></div>
+    </div>
+
+    <div class="slider">
+      <label>Physics Rate:</label>
+      <input
+        type="range"
+        min="1"
+        max="240"
+        value=physicsRate
+        onInput(e) {
+          physicsRate = parseInt(e.target.value);
+          startPhysics(); // Restart with new rate
+        }
+      />
+      <span>${physicsRate} Hz</span>
+    </div>
+
+    <div class="info">
+      <p><strong>Key Concept:</strong> The physics loop runs at a fixed ${physicsRate} Hz using setInterval, while the render loop runs at display refresh rate (~60 Hz) using p5.js draw().</p>
+      <p>Try setting physics to 1 Hz to see choppy movement, or 240 Hz for smoother simulation.</p>
+    </div>
+
+    <button onClick() {
+      // Reset simulation
+      bodies = [
+        { x: -100, y: 0, vx: 0, vy: 2, mass: 1000, color: [100, 150, 255] },
+        { x: 100, y: 0, vx: 0, vy: -2, mass: 1000, color: [255, 150, 100] },
+      ];
+      trails = [[], []];
+      physicsTicks = 0;
+    }>Reset</button>
+  </div>
+</div>
+
+<style>
+  .container {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    background: #1a1a2e;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+
+  canvas {
+    border: 1px solid #333;
+    border-radius: 8px;
+  }
+
+  .controls {
+    color: #fff;
+    font-family: monospace;
+    width: 300px;
+  }
+
+  h3 {
+    margin-top: 0;
+    color: #8af;
+  }
+
+  .stats {
+    background: #2a2a4e;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+  }
+
+  .stats div {
+    margin: 5px 0;
+  }
+
+  .value {
+    color: #5f5;
+    font-weight: bold;
+  }
+
+  .slider {
+    margin: 15px 0;
+  }
+
+  .slider label {
+    display: block;
+    margin-bottom: 5px;
+  }
+
+  .slider input {
+    width: 200px;
+    margin-right: 10px;
+  }
+
+  .info {
+    background: #2a2a4e;
+    padding: 15px;
+    border-radius: 8px;
+    margin: 20px 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .info p {
+    margin: 10px 0;
+  }
+
+  button {
+    background: #4a4a8e;
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: monospace;
+  }
+
+  button:hover {
+    background: #5a5aae;
+  }
+</style>

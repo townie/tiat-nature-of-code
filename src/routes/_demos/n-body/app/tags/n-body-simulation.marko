@@ -1,0 +1,444 @@
+// Main simulation canvas component
+// Owns p5.js instance, render loop, and physics updates
+
+client import p5 from "p5";
+client import { BODY_COLORS, DEFAULT_CONFIG } from "../lib/types";
+client import {
+  createBody,
+  calculateAccelerations,
+  applyBlackholeGravity,
+  updateBodies,
+  updateBlackhole as updateBlackholePhysics,
+  checkEscaped,
+  getCenterOfMass,
+  spawnBodyPair,
+  getWorldBounds,
+} from "../lib/physics";
+client import {
+  createCameraState,
+  screenToWorld,
+  updateCameraSmooth,
+  chooseCameraShot,
+  updateFollowCamera,
+  setCameraMode as setCameraModeLib,
+  toggleCameraPause,
+  zoomAtPoint,
+} from "../lib/camera";
+client import {
+  createBlackhole,
+  updateBlackholeState,
+  getBodiesToVacuum,
+  removeBodesAtIndices,
+  toggleBlackhole,
+  shouldSpawnBlackhole,
+} from "../lib/blackhole";
+
+export interface Input {
+  config: import("../lib/types").SimulationConfig;
+  onStateChange?: (state: import("../lib/types").SimulationState) => void;
+  onCameraChange?: (cam: import("../lib/types").CameraState) => void;
+}
+
+<canvas/canvasRef/>
+
+<script>
+  const config = input.config || DEFAULT_CONFIG;
+
+  new p5((p) => {
+    // Simulation state
+    let bodies = [];
+    let blackhole = null;
+    let totalSpawned = 0;
+    let escapedSuccess = 0;
+    let escapedFailed = 0;
+    let simulationStartTime = Date.now();
+
+    // Camera state
+    let camera;
+
+    // Drag state
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let camStartX = 0;
+    let camStartY = 0;
+
+    // Minimap settings
+    const minimapSize = 150;
+    const minimapMargin = 20;
+
+    // Emit state changes to parent
+    function emitStateChange() {
+      if (input.onStateChange) {
+        input.onStateChange({
+          bodies: [...bodies],
+          blackhole: blackhole ? { ...blackhole } : null,
+          totalSpawned,
+          escapedSuccess,
+          escapedFailed,
+        });
+      }
+    }
+
+    function emitCameraChange() {
+      if (input.onCameraChange) {
+        input.onCameraChange({ ...camera });
+      }
+    }
+
+    // Spawn a pair of bodies
+    function spawnPair() {
+      let centerX, centerY;
+      if (bodies.length > 0) {
+        const randomBody = bodies[Math.floor(Math.random() * bodies.length)];
+        centerX = randomBody.pos.x + (Math.random() - 0.5) * 300;
+        centerY = randomBody.pos.y + (Math.random() - 0.5) * 300;
+      } else {
+        centerX = camera.x;
+        centerY = camera.y;
+      }
+
+      const colorIndex = Math.floor(bodies.length / 2) % BODY_COLORS.length;
+      const [body1, body2] = spawnBodyPair(p, centerX, centerY, colorIndex, BODY_COLORS);
+      bodies.push(body1, body2);
+      totalSpawned += 2;
+
+      // Create blackhole once threshold is reached
+      if (shouldSpawnBlackhole(totalSpawned, blackhole, config)) {
+        const com = getCenterOfMass(p, bodies);
+        blackhole = createBlackhole(p, com.x, com.y, config.blackholeMaxMass);
+      }
+
+      emitStateChange();
+    }
+
+    // Public API methods (called from parent via window.__simulation)
+    window.__simulation = {
+      toggleCameraPause: () => {
+        toggleCameraPause(camera);
+        emitCameraChange();
+      },
+      setCameraMode: (mode) => {
+        setCameraModeLib(camera, mode, bodies, blackhole, p.width, p.height);
+        emitCameraChange();
+      },
+      toggleBlackhole: () => {
+        blackhole = toggleBlackhole(p, blackhole, bodies, config);
+        emitStateChange();
+      },
+      addBody: (worldX, worldY) => {
+        const mass = 10 + Math.random() * 40;
+        const vx = (Math.random() - 0.5) * 4;
+        const vy = (Math.random() - 0.5) * 4;
+        const colorIndex = bodies.length % BODY_COLORS.length;
+        bodies.push(createBody(p, worldX, worldY, vx, vy, mass, BODY_COLORS[colorIndex]));
+        emitStateChange();
+      },
+    };
+
+    p.setup = () => {
+      p.createCanvas(window.innerWidth, window.innerHeight, canvasRef());
+      camera = createCameraState(p.width, p.height);
+      simulationStartTime = Date.now();
+
+      // Spawn body pairs every 2 seconds
+      setInterval(spawnPair, 2000);
+
+      // Check for camera shot changes
+      setInterval(() => {
+        const now = Date.now();
+        if (now - camera.lastChange > camera.duration) {
+          const elapsed = now - simulationStartTime;
+          chooseCameraShot(camera, bodies, blackhole, elapsed, config, p.width, p.height);
+          emitCameraChange();
+        }
+      }, 500);
+
+      emitStateChange();
+      emitCameraChange();
+    };
+
+    p.windowResized = () => {
+      p.resizeCanvas(window.innerWidth, window.innerHeight);
+    };
+
+    p.mouseWheel = (event) => {
+      zoomAtPoint(camera, p.mouseX, p.mouseY, event.deltaY, p.width, p.height);
+      emitCameraChange();
+      return false;
+    };
+
+    p.mousePressed = () => {
+      // Check if clicking on minimap
+      const minimapX = p.width - minimapSize - minimapMargin;
+      const minimapY = p.height - minimapSize - minimapMargin;
+      if (p.mouseX >= minimapX && p.mouseX <= minimapX + minimapSize &&
+          p.mouseY >= minimapY && p.mouseY <= minimapY + minimapSize) {
+        const bounds = getWorldBounds(bodies, blackhole, p.width, p.height);
+        const clickRatioX = (p.mouseX - minimapX) / minimapSize;
+        const clickRatioY = (p.mouseY - minimapY) / minimapSize;
+        camera.x = bounds.minX + clickRatioX * (bounds.maxX - bounds.minX);
+        camera.y = bounds.minY + clickRatioY * (bounds.maxY - bounds.minY);
+        camera.targetX = camera.x;
+        camera.targetY = camera.y;
+        emitCameraChange();
+        return;
+      }
+
+      // Right-click or middle-click for panning
+      if (p.mouseButton === p.RIGHT || p.mouseButton === p.CENTER) {
+        isDragging = true;
+        dragStartX = p.mouseX;
+        dragStartY = p.mouseY;
+        camStartX = camera.x;
+        camStartY = camera.y;
+        return;
+      }
+
+      // Left click - add a new body
+      if (p.mouseX >= 0 && p.mouseX <= p.width && p.mouseY >= 0 && p.mouseY <= p.height) {
+        const world = screenToWorld(p.mouseX, p.mouseY, camera, p.width, p.height);
+        const mass = 10 + Math.random() * 40;
+        const vx = (Math.random() - 0.5) * 4;
+        const vy = (Math.random() - 0.5) * 4;
+        const colorIndex = bodies.length % BODY_COLORS.length;
+        bodies.push(createBody(p, world.x, world.y, vx, vy, mass, BODY_COLORS[colorIndex]));
+        emitStateChange();
+      }
+    };
+
+    p.mouseDragged = () => {
+      if (isDragging) {
+        const dx = (p.mouseX - dragStartX) / camera.zoom;
+        const dy = (p.mouseY - dragStartY) / camera.zoom;
+        camera.x = camStartX - dx;
+        camera.y = camStartY - dy;
+        camera.targetX = camera.x;
+        camera.targetY = camera.y;
+        emitCameraChange();
+      }
+    };
+
+    p.mouseReleased = () => {
+      isDragging = false;
+    };
+
+    p.draw = () => {
+      // Update follow camera
+      updateFollowCamera(camera, bodies, blackhole);
+
+      // Update blackhole state
+      if (blackhole) {
+        updateBlackholeState(blackhole, bodies.length, config);
+
+        // Vacuum lonely bodies
+        const toDelete = getBodiesToVacuum(bodies, blackhole, config);
+        if (toDelete.length > 0) {
+          removeBodesAtIndices(bodies, toDelete);
+          emitStateChange();
+        }
+      }
+
+      // Smooth camera interpolation
+      updateCameraSmooth(camera, config.panSmoothing, config.zoomSmoothing);
+
+      // Clear background
+      p.background(0, 0, 0);
+
+      // Apply camera transform
+      p.push();
+      p.translate(p.width / 2, p.height / 2);
+      p.scale(camera.zoom);
+      p.translate(-camera.x, -camera.y);
+
+      // Calculate forces
+      const accelerations = calculateAccelerations(p, bodies, config.G);
+
+      // Add blackhole gravity
+      let bhAcc = p.createVector(0, 0);
+      if (blackhole && blackhole.mass > 0) {
+        bhAcc = applyBlackholeGravity(p, bodies, accelerations, blackhole, config.G);
+      }
+
+      // Update positions
+      updateBodies(p, bodies, accelerations, config.dt, config.maxTrailLength);
+
+      // Update blackhole
+      if (blackhole && blackhole.mass > 0) {
+        updateBlackholePhysics(p, blackhole, bhAcc, config.dt, config.maxTrailLength);
+      }
+
+      // Check for escaped bodies
+      const escapeCenter = blackhole ? blackhole.pos : p.createVector(0, 0);
+      const { remaining, successes, failures } = checkEscaped(
+        p,
+        bodies,
+        escapeCenter.x,
+        escapeCenter.y,
+        config.escapeRadius,
+        config.pairProximityThreshold
+      );
+      if (successes > 0 || failures > 0) {
+        bodies = remaining;
+        escapedSuccess += successes;
+        escapedFailed += failures;
+        emitStateChange();
+      }
+
+      // Draw trails
+      p.noFill();
+      p.strokeWeight(1 / camera.zoom);
+      for (const body of bodies) {
+        p.stroke(body.color[0], body.color[1], body.color[2], 150);
+        p.beginShape();
+        for (const pt of body.trail) {
+          p.vertex(pt.x, pt.y);
+        }
+        p.endShape();
+      }
+
+      // Draw blackhole trail
+      if (blackhole && blackhole.trail.length > 0) {
+        p.strokeWeight(3 / camera.zoom);
+        p.stroke(80, 0, 120, 200);
+        p.beginShape();
+        for (const pt of blackhole.trail) {
+          p.vertex(pt.x, pt.y);
+        }
+        p.endShape();
+        p.strokeWeight(1 / camera.zoom);
+      }
+
+      // Draw center of mass
+      if (bodies.length > 0) {
+        const com = getCenterOfMass(p, bodies);
+        p.fill(100, 100, 100);
+        p.noStroke();
+        p.circle(com.x, com.y, 8 / camera.zoom);
+      }
+
+      // Draw blackhole
+      if (blackhole) {
+        // Vacuum radius buffer
+        if (blackhole.active) {
+          p.noFill();
+          p.stroke(255, 0, 0, 80);
+          p.strokeWeight(2 / camera.zoom);
+          p.circle(blackhole.pos.x, blackhole.pos.y, config.blackholeVacuumRadius * 2);
+        }
+
+        // Event horizon
+        p.fill(0, 0, 0);
+        p.stroke(blackhole.active ? 255 : 50, 0, blackhole.active ? 255 : 50);
+        p.strokeWeight(3 / camera.zoom);
+        const bhSize = blackhole.active ? 80 : 40;
+        p.circle(blackhole.pos.x, blackhole.pos.y, bhSize);
+
+        // Gravitational distortion rings
+        if (blackhole.active) {
+          p.noFill();
+          p.stroke(150, 0, 255, 100);
+          p.strokeWeight(1 / camera.zoom);
+          for (let r = 100; r <= 400; r += 100) {
+            p.circle(blackhole.pos.x, blackhole.pos.y, r * 2);
+          }
+        }
+      }
+
+      // Draw bodies
+      p.noStroke();
+      for (const body of bodies) {
+        p.fill(body.color[0], body.color[1], body.color[2]);
+        p.circle(body.pos.x, body.pos.y, Math.sqrt(body.mass) * 5);
+      }
+
+      // Draw velocity vectors
+      p.stroke(100, 255, 100, 150);
+      p.strokeWeight(2 / camera.zoom);
+      const velScale = 5;
+      for (const body of bodies) {
+        p.line(
+          body.pos.x,
+          body.pos.y,
+          body.pos.x + body.vel.x * velScale,
+          body.pos.y + body.vel.y * velScale
+        );
+      }
+
+      // Restore transform
+      p.pop();
+
+      // Draw minimap
+      drawMinimap();
+    };
+
+    function drawMinimap() {
+      const bounds = getWorldBounds(bodies, blackhole, p.width, p.height);
+      const worldWidth = bounds.maxX - bounds.minX;
+      const worldHeight = bounds.maxY - bounds.minY;
+
+      const mmX = p.width - minimapSize - minimapMargin;
+      const mmY = p.height - minimapSize - minimapMargin;
+
+      // Background
+      p.fill(0, 0, 0, 200);
+      p.stroke(100);
+      p.strokeWeight(1);
+      p.rect(mmX, mmY, minimapSize, minimapSize);
+
+      const scaleX = minimapSize / worldWidth;
+      const scaleY = minimapSize / worldHeight;
+      const scale = Math.min(scaleX, scaleY);
+
+      const offsetX = mmX + (minimapSize - worldWidth * scale) / 2;
+      const offsetY = mmY + (minimapSize - worldHeight * scale) / 2;
+
+      // Draw trails
+      p.noFill();
+      p.strokeWeight(0.5);
+      for (const body of bodies) {
+        p.stroke(body.color[0], body.color[1], body.color[2], 100);
+        p.beginShape();
+        for (const pt of body.trail) {
+          const mx = offsetX + (pt.x - bounds.minX) * scale;
+          const my = offsetY + (pt.y - bounds.minY) * scale;
+          p.vertex(mx, my);
+        }
+        p.endShape();
+      }
+
+      // Draw bodies
+      p.noStroke();
+      for (const body of bodies) {
+        const mx = offsetX + (body.pos.x - bounds.minX) * scale;
+        const my = offsetY + (body.pos.y - bounds.minY) * scale;
+        p.fill(body.color[0], body.color[1], body.color[2]);
+        p.circle(mx, my, Math.max(3, Math.sqrt(body.mass) * scale * 2));
+      }
+
+      // Draw viewport rectangle
+      const viewLeft = screenToWorld(0, 0, camera, p.width, p.height);
+      const viewRight = screenToWorld(p.width, p.height, camera, p.width, p.height);
+
+      const vx1 = offsetX + (viewLeft.x - bounds.minX) * scale;
+      const vy1 = offsetY + (viewLeft.y - bounds.minY) * scale;
+      const vx2 = offsetX + (viewRight.x - bounds.minX) * scale;
+      const vy2 = offsetY + (viewRight.y - bounds.minY) * scale;
+
+      p.noFill();
+      p.stroke(255, 255, 255, 150);
+      p.strokeWeight(1);
+      p.rect(vx1, vy1, vx2 - vx1, vy2 - vy1);
+    }
+  });
+</script>
+
+<style>
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    cursor: crosshair;
+  }
+</style>

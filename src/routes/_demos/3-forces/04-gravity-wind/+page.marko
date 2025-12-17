@@ -1,0 +1,305 @@
+// Simulating Forces: Gravity and Wind
+// Gravity is a constant downward force
+// Wind is a variable horizontal force
+// Multiple balls with different masses show how forces affect objects differently
+
+client import p5 from "p5";
+
+<canvas/canvasRef/>
+
+<script>
+  new p5((p) => {
+    // Array of balls
+    let balls = [];
+
+    // Forces
+    let gravity;
+    let wind;
+    let windStrength = 0;
+
+    // Settings
+    const gravityStrength = 0.3;
+    const maxWind = 0.5;
+    let windEnabled = true;
+    let showForceVectors = true;
+
+    p.setup = () => {
+      p.createCanvas(window.innerWidth, window.innerHeight, canvasRef());
+
+      gravity = p.createVector(0, gravityStrength);
+      wind = p.createVector(0, 0);
+
+      // Create initial balls
+      for (let i = 0; i < 5; i++) {
+        addBall();
+      }
+    };
+
+    p.windowResized = () => {
+      p.resizeCanvas(window.innerWidth, window.innerHeight);
+    };
+
+    function addBall() {
+      const mass = p.random(5, 30);
+      balls.push({
+        pos: p.createVector(p.random(100, p.width - 100), p.random(50, 150)),
+        vel: p.createVector(p.random(-2, 2), p.random(-1, 1)),
+        acc: p.createVector(0, 0),
+        mass: mass,
+        radius: Math.sqrt(mass) * 4,
+        color: [
+          p.random(100, 255),
+          p.random(100, 255),
+          p.random(100, 255)
+        ]
+      });
+    }
+
+    function applyForce(ball, force) {
+      // Newton's second law: a = F/m
+      const f = force.copy();
+      f.div(ball.mass);
+      ball.acc.add(f);
+    }
+
+    p.draw = () => {
+      p.background(30, 35, 45);
+
+      // Update wind (sinusoidal variation)
+      if (windEnabled) {
+        windStrength = p.sin(p.frameCount * 0.02) * maxWind;
+        wind.x = windStrength;
+      } else {
+        wind.x = 0;
+      }
+
+      // Draw wind indicator at top
+      drawWindIndicator();
+
+      // Draw gravity indicator on the side
+      drawGravityIndicator();
+
+      // Update each ball
+      for (const ball of balls) {
+        // Reset acceleration each frame
+        ball.acc.set(0, 0);
+
+        // Apply gravity (scaled by mass - weight = mg)
+        const weight = gravity.copy().mult(ball.mass);
+        applyForce(ball, weight);
+
+        // Apply wind
+        const windForce = wind.copy().mult(ball.mass * 0.5);
+        applyForce(ball, windForce);
+
+        // Update physics
+        ball.vel.add(ball.acc);
+        ball.pos.add(ball.vel);
+
+        // Ground collision
+        if (ball.pos.y > p.height - ball.radius - 50) {
+          ball.pos.y = p.height - ball.radius - 50;
+          ball.vel.y *= -0.6;
+          ball.vel.x *= 0.9;
+        }
+
+        // Ceiling collision
+        if (ball.pos.y < ball.radius) {
+          ball.pos.y = ball.radius;
+          ball.vel.y *= -0.6;
+        }
+
+        // Wall collisions
+        if (ball.pos.x < ball.radius) {
+          ball.pos.x = ball.radius;
+          ball.vel.x *= -0.6;
+        }
+        if (ball.pos.x > p.width - ball.radius) {
+          ball.pos.x = p.width - ball.radius;
+          ball.vel.x *= -0.6;
+        }
+
+        // Draw ball
+        p.fill(ball.color[0], ball.color[1], ball.color[2]);
+        p.noStroke();
+        p.circle(ball.pos.x, ball.pos.y, ball.radius * 2);
+
+        // Draw force vectors if enabled
+        if (showForceVectors) {
+          // Gravity vector (yellow)
+          const gravVec = gravity.copy().mult(ball.mass * 15);
+          p.stroke(255, 255, 100);
+          p.strokeWeight(2);
+          p.line(ball.pos.x, ball.pos.y,
+                 ball.pos.x + gravVec.x, ball.pos.y + gravVec.y);
+
+          // Wind vector (cyan)
+          if (Math.abs(wind.x) > 0.01) {
+            const windVec = wind.copy().mult(ball.mass * 15);
+            p.stroke(100, 255, 255);
+            p.line(ball.pos.x, ball.pos.y,
+                   ball.pos.x + windVec.x, ball.pos.y + windVec.y);
+          }
+
+          // Net force / acceleration (red)
+          const accVec = ball.acc.copy().mult(30);
+          p.stroke(255, 100, 100);
+          p.line(ball.pos.x, ball.pos.y,
+                 ball.pos.x + accVec.x, ball.pos.y + accVec.y);
+        }
+      }
+
+      // Draw ground
+      p.fill(60, 50, 40);
+      p.noStroke();
+      p.rect(0, p.height - 50, p.width, 50);
+
+      // UI
+      p.fill(255);
+      p.noStroke();
+      p.textSize(16);
+      p.text("Simulating Forces: Gravity and Wind", 20, 30);
+
+      p.textSize(11);
+      p.fill(200);
+      p.text("Gravity pulls everything down. Wind pushes horizontally.", 20, 50);
+      p.text("Heavier objects (bigger) have more inertia but same gravitational acceleration.", 20, 65);
+
+      // Legend
+      if (showForceVectors) {
+        p.textSize(10);
+        p.fill(255, 255, 100);
+        p.text("Yellow = Weight (gravity)", 20, p.height - 75);
+        p.fill(100, 255, 255);
+        p.text("Cyan = Wind force", 20, p.height - 60);
+        p.fill(255, 100, 100);
+        p.text("Red = Net acceleration", 20, p.height - 45);
+      }
+
+      // Controls
+      p.fill(150);
+      p.textSize(11);
+      p.text("[CLICK] Add ball | [W] Toggle wind | [V] Toggle vectors | [R] Reset", 20, p.height - 8);
+
+      // Stats
+      p.fill(100);
+      p.text(`Balls: ${balls.length}`, p.width - 80, p.height - 8);
+    };
+
+    function drawWindIndicator() {
+      const cx = p.width / 2;
+      const cy = 90;
+      const barWidth = 200;
+      const barHeight = 20;
+
+      // Background
+      p.fill(40);
+      p.noStroke();
+      p.rect(cx - barWidth / 2, cy - barHeight / 2, barWidth, barHeight, 5);
+
+      // Wind bar
+      const windBar = p.map(windStrength, -maxWind, maxWind, -barWidth / 2, barWidth / 2);
+      if (windEnabled) {
+        p.fill(100, 255, 255);
+        if (windBar > 0) {
+          p.rect(cx, cy - barHeight / 2 + 2, windBar, barHeight - 4, 0, 3, 3, 0);
+        } else {
+          p.rect(cx + windBar, cy - barHeight / 2 + 2, -windBar, barHeight - 4, 3, 0, 0, 3);
+        }
+      }
+
+      // Center line
+      p.stroke(100);
+      p.strokeWeight(1);
+      p.line(cx, cy - barHeight / 2, cx, cy + barHeight / 2);
+
+      // Label
+      p.fill(windEnabled ? [100, 255, 255] : [100, 100, 100]);
+      p.noStroke();
+      p.textSize(12);
+      p.textAlign(p.CENTER);
+      p.text(windEnabled ? `Wind: ${windStrength.toFixed(2)}` : "Wind: OFF", cx, cy - 15);
+      p.textAlign(p.LEFT);
+
+      // Wind direction arrows
+      if (windEnabled && Math.abs(windStrength) > 0.05) {
+        const arrowX = cx + windBar;
+        p.fill(100, 255, 255);
+        p.push();
+        p.translate(arrowX, cy);
+        p.rotate(windBar > 0 ? 0 : p.PI);
+        p.triangle(5, 0, -5, -6, -5, 6);
+        p.pop();
+      }
+    }
+
+    function drawGravityIndicator() {
+      const x = p.width - 40;
+      const y = 150;
+      const length = 60;
+
+      // Arrow shaft
+      p.stroke(255, 255, 100);
+      p.strokeWeight(3);
+      p.line(x, y, x, y + length);
+
+      // Arrow head
+      p.fill(255, 255, 100);
+      p.noStroke();
+      p.triangle(x, y + length + 10, x - 8, y + length, x + 8, y + length);
+
+      // Label
+      p.fill(255, 255, 100);
+      p.textSize(12);
+      p.textAlign(p.CENTER);
+      p.text("g", x, y - 10);
+      p.textAlign(p.LEFT);
+    }
+
+    p.mousePressed = () => {
+      // Add a ball at mouse position
+      const mass = p.random(5, 30);
+      balls.push({
+        pos: p.createVector(p.mouseX, p.mouseY),
+        vel: p.createVector(0, 0),
+        acc: p.createVector(0, 0),
+        mass: mass,
+        radius: Math.sqrt(mass) * 4,
+        color: [
+          p.random(100, 255),
+          p.random(100, 255),
+          p.random(100, 255)
+        ]
+      });
+    };
+
+    p.keyPressed = () => {
+      if (p.key === 'w' || p.key === 'W') {
+        windEnabled = !windEnabled;
+      }
+
+      if (p.key === 'v' || p.key === 'V') {
+        showForceVectors = !showForceVectors;
+      }
+
+      if (p.key === 'r' || p.key === 'R') {
+        balls = [];
+        for (let i = 0; i < 5; i++) {
+          addBall();
+        }
+      }
+    };
+  });
+</script>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #1e1e28;
+  }
+  canvas {
+    display: block;
+  }
+</style>

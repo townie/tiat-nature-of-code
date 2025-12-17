@@ -1,0 +1,149 @@
+// Main orchestrator page for the modular n-body simulation
+// Coordinates components and handles keyboard events
+// Uses auto-discovered tags from ./tags/ directory
+
+<const/config={
+  G: 500,
+  dt: 0.1,
+  maxTrailLength: 500,
+  escapeRadius: 10000,
+  blackholeSpawnThreshold: 10,
+  blackholeDeactivateThreshold: 5,
+  blackholeActivateThreshold: 100,
+  blackholeMaxMass: 10000,
+  blackholeVacuumRadius: 100,
+  pairProximityThreshold: 1000,
+  minCameraDuration: 5000,
+  maxSimulationTime: 2 * 60 * 1000,
+  panSmoothing: 0.03,
+  zoomSmoothing: 0.02,
+}/>
+
+<script>
+  /**
+   * @typedef {import("./lib/types").SimulationState} SimulationState
+   * @typedef {import("./lib/types").Blackhole} Blackhole
+   */
+</script>
+
+<!-- @type {SimulationState} -->
+<let/state={
+  bodies: [],
+  blackhole: null,
+  totalSpawned: 0,
+  escapedSuccess: 0,
+  escapedFailed: 0,
+}/>
+
+<let/camera={
+  x: 0,
+  y: 0,
+  zoom: 1,
+  targetX: 0,
+  targetY: 0,
+  targetZoom: 1,
+  mode: "all",
+  paused: false,
+  manual: false,
+  followTarget: null,
+  lastChange: 0,
+  duration: 5000,
+}/>
+
+<let/showBodyList=true/>
+
+<!-- Computed property for blackhole info with proper typing -->
+<script>
+  // Helper to safely get blackhole info, bypassing TypeScript inference issues
+  function getBlackholeActive(bh) {
+    return bh && typeof bh === 'object' && 'active' in bh ? bh.active : false;
+  }
+</script>
+<let/blackholeInfo=state.blackhole ? { active: getBlackholeActive(state.blackhole), exists: true } : null/>
+
+<script>
+  // Camera modes for keyboard selection
+  const cameraModes = ["all", "focus", "com", "blackhole"];
+
+  // Handle keyboard events
+  document.addEventListener("keydown", (e) => {
+    const sim = window.__simulation;
+    if (!sim) return;
+
+    // Space to pause/play camera changes
+    if (e.key === " ") {
+      sim.toggleCameraPause();
+      e.preventDefault();
+      return;
+    }
+
+    // Number keys 1-4 to select camera mode
+    const num = parseInt(e.key);
+    if (num >= 1 && num <= cameraModes.length) {
+      sim.setCameraMode(cameraModes[num - 1]);
+      e.preventDefault();
+      return;
+    }
+
+    // 0 or A for auto mode
+    if (e.key === "0" || e.key === "a" || e.key === "A") {
+      sim.setCameraMode(null);
+      e.preventDefault();
+      return;
+    }
+
+    // B to toggle blackhole on/off
+    if (e.key === "b" || e.key === "B") {
+      sim.toggleBlackhole();
+      e.preventDefault();
+      return;
+    }
+
+    // L to toggle body list display
+    if (e.key === "l" || e.key === "L") {
+      showBodyList = !showBodyList;
+      e.preventDefault();
+      return;
+    }
+  }, { signal: $signal });
+
+  // Prevent context menu on right-click
+  document.addEventListener("contextmenu", (e) => e.preventDefault(), { signal: $signal });
+</script>
+
+<!-- Simulation canvas (auto-discovered from tags/) -->
+<n-body-simulation
+  config=config
+  onStateChange(s) {
+    // s is SimulationState from n-body-simulation component
+    state = s;
+    // Update computed blackhole info
+    blackholeInfo = state.blackhole ? { active: getBlackholeActive(state.blackhole), exists: true } : null;
+  }
+  onCameraChange(c) { camera = c }
+/>
+
+<!-- UI overlay (auto-discovered from tags/) -->
+<n-body-ui-overlay
+  bodies=state.bodies.length
+  zoom=camera.zoom
+  spawned=state.totalSpawned
+  escaped={ success: state.escapedSuccess, failed: state.escapedFailed }
+  blackhole=blackholeInfo
+  camera={ mode: camera.mode, paused: camera.paused, manual: camera.manual }
+/>
+
+<!-- Body list (auto-discovered from tags/) -->
+<n-body-list
+  bodies=state.bodies
+  visible=showBodyList
+/>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+  }
+</style>

@@ -1,0 +1,194 @@
+// Newton's First Law - Inertia
+// An object at rest stays at rest, and an object in motion stays in motion
+// with the same speed and direction, unless acted upon by an unbalanced force.
+
+client import p5 from "p5";
+
+<canvas/canvasRef/>
+
+<script>
+  new p5((p) => {
+    // Two balls - one at rest, one in motion
+    let restBallPos, restBallVel;
+    let movingBallPos, movingBallVel;
+    const ballMass = 15;
+    const ballRadius = 25;
+    const restColor = [100, 150, 255];
+    const movingColor = [255, 150, 100];
+
+    // Friction toggle
+    let frictionEnabled = false;
+    const frictionCoeff = 0.02;
+
+    p.setup = () => {
+      p.createCanvas(window.innerWidth, window.innerHeight, canvasRef());
+
+      // Rest ball starts stationary in top half
+      restBallPos = p.createVector(100, p.height / 4);
+      restBallVel = p.createVector(0, 0);
+
+      // Moving ball starts with constant velocity in bottom half
+      movingBallPos = p.createVector(100, (3 * p.height) / 4);
+      movingBallVel = p.createVector(3, 0);
+    };
+
+    p.windowResized = () => {
+      p.resizeCanvas(window.innerWidth, window.innerHeight);
+    };
+
+    function updateBall(pos, vel, applyFriction) {
+      // Apply friction force if enabled (opposes velocity)
+      if (applyFriction && frictionEnabled && vel.mag() > 0.01) {
+        const friction = vel.copy().normalize().mult(-frictionCoeff * ballMass);
+        const acc = friction.div(ballMass);
+        vel.add(acc);
+
+        // Stop if very slow
+        if (vel.mag() < 0.01) {
+          vel.set(0, 0);
+        }
+      }
+
+      // Update position
+      pos.add(vel);
+
+      // Wrap around screen horizontally
+      if (pos.x > p.width + ballRadius) {
+        pos.x = -ballRadius;
+      }
+      if (pos.x < -ballRadius) {
+        pos.x = p.width + ballRadius;
+      }
+    }
+
+    function drawBall(pos, vel, color, label) {
+      // Draw ball
+      p.fill(color[0], color[1], color[2]);
+      p.noStroke();
+      p.circle(pos.x, pos.y, ballRadius * 2);
+
+      // Draw velocity vector
+      if (vel.mag() > 0.01) {
+        p.stroke(100, 255, 100);
+        p.strokeWeight(3);
+        const velEnd = vel.copy().mult(15);
+        p.line(pos.x, pos.y, pos.x + velEnd.x, pos.y + velEnd.y);
+
+        // Arrow head
+        p.push();
+        p.translate(pos.x + velEnd.x, pos.y + velEnd.y);
+        p.rotate(vel.heading());
+        p.fill(100, 255, 100);
+        p.noStroke();
+        p.triangle(0, 0, -10, -5, -10, 5);
+        p.pop();
+      }
+
+      // Label
+      p.fill(200);
+      p.noStroke();
+      p.textSize(12);
+      p.textAlign(p.CENTER);
+      p.text(label, pos.x, pos.y - ballRadius - 10);
+      p.text(`v = ${vel.mag().toFixed(2)}`, pos.x, pos.y + ballRadius + 20);
+      p.textAlign(p.LEFT);
+    }
+
+    p.draw = () => {
+      p.background(30, 30, 40);
+
+      // Draw dividing line
+      p.stroke(60);
+      p.strokeWeight(1);
+      p.line(0, p.height / 2, p.width, p.height / 2);
+
+      // Labels for each section
+      p.fill(150);
+      p.noStroke();
+      p.textSize(14);
+      p.text("Object at Rest", 20, 30);
+      p.text("Object in Motion", 20, p.height / 2 + 30);
+
+      // Update balls
+      updateBall(restBallPos, restBallVel, true);
+      updateBall(movingBallPos, movingBallVel, true);
+
+      // Draw balls
+      drawBall(restBallPos, restBallVel, restColor, "At Rest");
+      drawBall(movingBallPos, movingBallVel, movingColor, "In Motion");
+
+      // UI - Title and explanation
+      p.fill(255);
+      p.textSize(16);
+      p.text("Newton's First Law: Inertia", p.width / 2 - 100, 30);
+
+      p.textSize(11);
+      p.fill(200);
+      const text1 = "An object at rest stays at rest.";
+      const text2 = "An object in motion stays in motion with the same speed and direction.";
+      const text3 = "Unless acted upon by an unbalanced force.";
+      p.text(text1, 20, p.height - 70);
+      p.text(text2, 20, p.height - 55);
+      p.text(text3, 20, p.height - 40);
+
+      // Friction toggle
+      p.fill(frictionEnabled ? [100, 255, 100] : [255, 100, 100]);
+      p.text(`[F] Friction: ${frictionEnabled ? "ON" : "OFF"}`, 20, p.height - 15);
+
+      // Instructions
+      p.fill(150);
+      p.text("Click on a ball to push it | [R] Reset", p.width - 220, p.height - 15);
+
+      // Show "net force = 0" when no friction
+      if (!frictionEnabled) {
+        p.fill(100, 200, 100);
+        p.textSize(10);
+        p.text("Net Force = 0", p.width - 100, 30);
+        p.text("(No friction)", p.width - 100, 42);
+      } else {
+        p.fill(200, 100, 100);
+        p.textSize(10);
+        p.text("Friction Active", p.width - 100, 30);
+        p.text("(Unbalanced force)", p.width - 100, 42);
+      }
+    };
+
+    p.mousePressed = () => {
+      // Check if clicking on rest ball
+      if (p.dist(p.mouseX, p.mouseY, restBallPos.x, restBallPos.y) < ballRadius) {
+        restBallVel.add(p.createVector(5, 0));
+      }
+
+      // Check if clicking on moving ball
+      if (p.dist(p.mouseX, p.mouseY, movingBallPos.x, movingBallPos.y) < ballRadius) {
+        movingBallVel.add(p.createVector(3, 0));
+      }
+    };
+
+    p.keyPressed = () => {
+      if (p.key === 'f' || p.key === 'F') {
+        frictionEnabled = !frictionEnabled;
+      }
+
+      if (p.key === 'r' || p.key === 'R') {
+        // Reset
+        restBallPos.set(100, p.height / 4);
+        restBallVel.set(0, 0);
+        movingBallPos.set(100, (3 * p.height) / 4);
+        movingBallVel.set(3, 0);
+      }
+    };
+  });
+</script>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #1e1e28;
+  }
+  canvas {
+    display: block;
+  }
+</style>

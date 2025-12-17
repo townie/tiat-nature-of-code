@@ -1,0 +1,298 @@
+client import p5 from "p5";
+client import { createWorld } from "./lib/components";
+client import { DT, COLORS, MINIMAP_SIZE, MINIMAP_MARGIN } from "./lib/constants";
+client import { gravitySystem } from "./lib/systems/gravity";
+client import { integrationSystem } from "./lib/systems/integration";
+client import { trailSystem } from "./lib/systems/trails";
+client import { boundsSystem, type EscapeStats } from "./lib/systems/bounds";
+client import { blackholeSystem } from "./lib/systems/blackhole";
+client import { spawnBodyPair, createBody, toggleBlackhole, type SpawnStats } from "./lib/systems/spawner";
+client import {
+  createCameraState,
+  updateCameraPosition,
+  updateFollowCamera,
+  setCameraMode,
+  chooseCameraShot,
+  screenToWorld,
+  CAMERA_MODES,
+  type CameraState
+} from "./lib/camera";
+client import {
+  drawTrails,
+  drawBlackholeTrail,
+  drawCenterOfMass,
+  drawBlackhole,
+  drawBodies,
+  drawVelocityVectors,
+  drawMinimap,
+  drawUI
+} from "./lib/render";
+
+<h2>N-Body Problem Simulation (ECS)</h2>
+<p>Click to add body | Scroll to zoom | Drag to pan</p>
+
+<canvas/canvasThing/>
+
+<script>
+  // Create ECS world
+  const world = createWorld();
+
+  // Stats tracking
+  const spawnStats: SpawnStats = { totalSpawned: 0 };
+  const escapeStats: EscapeStats = { success: 0, failed: 0 };
+  let displayBodiesUI = true;
+
+  // Camera state (initialized in setup)
+  let camera: CameraState;
+
+  // Drag state
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let camStartX = 0;
+  let camStartY = 0;
+
+  new p5((p) => {
+    p.setup = () => {
+      p.createCanvas(window.innerWidth, window.innerHeight, canvasThing());
+
+      // Initialize camera
+      camera = createCameraState(p.width / 2, p.height / 2);
+
+      // Spawn a pair of bodies every 2 seconds
+      setInterval(() => {
+        spawnBodyPair(world, spawnStats, camera.x, camera.y);
+        chooseCameraShot(camera, world, p.width, p.height);
+      }, 2000);
+
+      // Check for camera changes every 500ms
+      setInterval(() => {
+        const now = Date.now();
+        if (now - camera.lastChange > camera.duration) {
+          chooseCameraShot(camera, world, p.width, p.height);
+        }
+      }, 500);
+    };
+
+    p.windowResized = () => {
+      p.resizeCanvas(window.innerWidth, window.innerHeight);
+    };
+
+    p.mouseWheel = (event) => {
+      // Get world position under mouse before zoom
+      const worldBefore = screenToWorld(
+        camera,
+        p.mouseX,
+        p.mouseY,
+        p.width,
+        p.height
+      );
+
+      // Adjust zoom
+      const zoomFactor = 0.1;
+      if (event && event.deltaY > 0) {
+        camera.zoom *= 1 - zoomFactor;
+      } else {
+        camera.zoom *= 1 + zoomFactor;
+      }
+      camera.zoom = p.constrain(camera.zoom, 0.01, 10);
+
+      // Get world position under mouse after zoom
+      const worldAfter = screenToWorld(
+        camera,
+        p.mouseX,
+        p.mouseY,
+        p.width,
+        p.height
+      );
+
+      // Adjust camera to keep mouse point stationary
+      camera.x += worldBefore.x - worldAfter.x;
+      camera.y += worldBefore.y - worldAfter.y;
+      camera.targetX = camera.x;
+      camera.targetY = camera.y;
+
+      return false;
+    };
+
+    p.mousePressed = () => {
+      // Check if clicking on minimap
+      const minimapX = p.width - MINIMAP_SIZE - MINIMAP_MARGIN;
+      const minimapY = p.height - MINIMAP_SIZE - MINIMAP_MARGIN;
+
+      if (
+        p.mouseX >= minimapX &&
+        p.mouseX <= minimapX + MINIMAP_SIZE &&
+        p.mouseY >= minimapY &&
+        p.mouseY <= minimapY + MINIMAP_SIZE
+      ) {
+        // Click on minimap - would need bounds calculation
+        // For now, just return
+        return;
+      }
+
+      // Right-click or middle-click for panning
+      if (p.mouseButton === p.RIGHT || p.mouseButton === p.CENTER) {
+        isDragging = true;
+        dragStartX = p.mouseX;
+        dragStartY = p.mouseY;
+        camStartX = camera.x;
+        camStartY = camera.y;
+        return;
+      }
+
+      // Left click - add a new body
+      if (
+        p.mouseX >= 0 &&
+        p.mouseX <= p.width &&
+        p.mouseY >= 0 &&
+        p.mouseY <= p.height
+      ) {
+        const worldPos = screenToWorld(
+          camera,
+          p.mouseX,
+          p.mouseY,
+          p.width,
+          p.height
+        );
+
+        const newMass = 10 + Math.random() * 400;
+        const vx = (Math.random() - 0.5) * 4;
+        const vy = (Math.random() - 0.5) * 4;
+
+        const bodies = world.with("position", "mass");
+        const colorIndex = [...bodies].filter((b) => !b.isBlackhole).length % COLORS.length;
+
+        createBody(world, worldPos.x, worldPos.y, vx, vy, newMass, COLORS[colorIndex]);
+      }
+    };
+
+    p.mouseDragged = () => {
+      if (isDragging) {
+        const dx = (p.mouseX - dragStartX) / camera.zoom;
+        const dy = (p.mouseY - dragStartY) / camera.zoom;
+        camera.x = camStartX - dx;
+        camera.y = camStartY - dy;
+        camera.targetX = camera.x;
+        camera.targetY = camera.y;
+      }
+    };
+
+    p.mouseReleased = () => {
+      isDragging = false;
+    };
+
+    p.keyPressed = () => {
+      // Space to pause/play camera changes
+      if (p.key === " ") {
+        camera.paused = !camera.paused;
+        return false;
+      }
+
+      // Number keys 1-5 to select camera mode
+      const num = parseInt(p.key);
+      if (num >= 1 && num <= CAMERA_MODES.length) {
+        setCameraMode(camera, CAMERA_MODES[num - 1], world, p.width, p.height);
+        return false;
+      }
+
+      // 0 or A for auto mode
+      if (p.key === "0" || p.key === "a" || p.key === "A") {
+        setCameraMode(camera, null, world, p.width, p.height);
+        return false;
+      }
+
+      // B to toggle blackhole
+      if (p.key === "b" || p.key === "B") {
+        toggleBlackhole(world);
+        return false;
+      }
+
+      // L to toggle body list
+      if (p.key === "l" || p.key === "L") {
+        displayBodiesUI = !displayBodiesUI;
+        return false;
+      }
+    };
+
+    // Prevent context menu on right-click
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    p.draw = () => {
+      // Update camera follow for dynamic modes
+      updateFollowCamera(camera, world);
+
+      // Run ECS systems
+      blackholeSystem(world);
+      gravitySystem(world);
+      integrationSystem(world, DT);
+      trailSystem(world);
+      boundsSystem(world, escapeStats);
+
+      // Smoothly interpolate camera
+      updateCameraPosition(camera);
+
+      // Clear background
+      p.background(0, 0, 0);
+
+      // Apply camera transform
+      p.push();
+      p.translate(p.width / 2, p.height / 2);
+      p.scale(camera.zoom);
+      p.translate(-camera.x, -camera.y);
+
+      // Render world
+      drawTrails(p, world, camera.zoom);
+      drawBlackholeTrail(p, world, camera.zoom);
+      drawCenterOfMass(p, world, camera.zoom);
+      drawBlackhole(p, world, camera.zoom);
+      drawBodies(p, world);
+      drawVelocityVectors(p, world, camera.zoom);
+
+      p.pop();
+
+      // Draw UI (not affected by camera)
+      drawUI(p, world, camera, {
+        totalSpawned: spawnStats.totalSpawned,
+        escapedSuccess: escapeStats.success,
+        escapedFailed: escapeStats.failed,
+        displayBodiesUI,
+      });
+      drawMinimap(p, world, camera, p.width, p.height);
+    };
+  });
+</script>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+  }
+  canvas {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    cursor: crosshair;
+  }
+  h2 {
+    color: #fff;
+    margin: 10px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+  p {
+    color: #aaa;
+    margin: 10px;
+    position: fixed;
+    top: 30px;
+    left: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+</style>

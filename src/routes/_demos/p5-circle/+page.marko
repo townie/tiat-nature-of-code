@@ -1,0 +1,29 @@
+// Simple p5.js circle demo using the p5-canvas tag
+
+<p5-canvas sketch=(p) => {
+  p.setup = () => {
+    p.background(30);
+  };
+
+  p.draw = () => {
+    p.background(30);
+
+    // Draw a circle that follows the mouse
+    p.fill(100, 150, 255);
+    p.noStroke();
+    p.circle(p.mouseX, p.mouseY, 80);
+
+    // Draw a static circle in the center
+    p.fill(255, 100, 150);
+    p.circle(p.width / 2, p.height / 2, 120);
+  };
+}/>
+
+<style>
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #1e1e1e;
+  }
+</style>

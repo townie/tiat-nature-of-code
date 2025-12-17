@@ -1,12 +1,39 @@
 <div class="container">
   <header>
     <img src="./logo.svg" alt="Marko" class="logo">
+    <h1>Physics Simulations</h1>
   </header>
+
   <main>
-    <ul>
-      <li><a href="01-n-two-body">01-n-two-body</a></li>
-      <li><a href="n-body/01">n-body</a></li>
-    </ul>
+    <section>
+      <h2>N-Body Simulations</h2>
+      <ul>
+        <li><a href="n-body/app">N-Body App</a> <span class="desc">Full simulation with camera, blackholes, trails</span></li>
+        <li><a href="n-body/ecs">N-Body ECS</a> <span class="desc">Entity Component System architecture</span></li>
+        <li><a href="n-body/love">N-Body Love</a> <span class="desc">Love2D inspired version</span></li>
+        <li><a href="01-n-two-body">Two Body</a> <span class="desc">Simple two-body gravitational simulation</span></li>
+        <li><a href="2-body-decoupled">2-Body Decoupled</a> <span class="desc">Decoupled physics/render loops demo</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Forces (Newton's Laws)</h2>
+      <ul>
+        <li><a href="3-forces">Forces Index</a> <span class="desc">Overview of force simulations</span></li>
+        <li><a href="3-forces/01-intro">01 - Intro</a> <span class="desc">Introduction to forces</span></li>
+        <li><a href="3-forces/02-first-law">02 - First Law</a> <span class="desc">Newton's First Law (Inertia)</span></li>
+        <li><a href="3-forces/03-second-law">03 - Second Law</a> <span class="desc">Newton's Second Law (F=ma)</span></li>
+        <li><a href="3-forces/04-gravity-wind">04 - Gravity & Wind</a> <span class="desc">Gravity and wind forces</span></li>
+        <li><a href="3-forces/05-combined-forces">05 - Combined Forces</a> <span class="desc">Multiple forces combined</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Other Demos</h2>
+      <ul>
+        <li><a href="p5-circle">P5 Circle</a> <span class="desc">Basic p5.js canvas example</span></li>
+      </ul>
+    </section>
   </main>
 </div>
 <mouse-mask/>
@@ -15,15 +42,79 @@
   .container {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
-    font-size: clamp(1em, 2vw, 2em);
-    padding: 1em;
+    font-family: system-ui, -apple-system, sans-serif;
+    padding: 2em;
     box-sizing: border-box;
-    height: 100%;
+    min-height: 100%;
+    width: 100%;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #fff;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2em;
+  }
+
+  img.logo {
+    width: 8em;
+    margin-bottom: 1em;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 2em;
+    color: #8af;
+  }
+
+  main {
+    max-width: 800px;
     width: 100%;
   }
-  img.logo {
-    width: 12em;
+
+  section {
+    margin-bottom: 2em;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 1.5em;
+    border-radius: 12px;
+  }
+
+  h2 {
+    margin: 0 0 1em 0;
+    font-size: 1.2em;
+    color: #5f5;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 0.5em;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  li {
+    margin: 0.75em 0;
+    display: flex;
+    align-items: baseline;
+    gap: 1em;
+  }
+
+  a {
+    color: #8af;
+    text-decoration: none;
+    font-weight: 500;
+    min-width: 180px;
+  }
+
+  a:hover {
+    color: #adf;
+    text-decoration: underline;
+  }
+
+  .desc {
+    color: #888;
+    font-size: 0.85em;
   }
 </style>

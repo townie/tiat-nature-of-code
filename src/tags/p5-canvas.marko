@@ -1,0 +1,61 @@
+// Reusable p5.js canvas component with proper lifecycle management
+// Usage: <p5-canvas sketch=(p) => { p.setup = () => {...}; p.draw = () => {...}; } />
+
+client import p5 from "p5";
+
+export interface Input {
+  sketch: (p: p5) => void;
+  class?: string;
+  style?: string;
+}
+
+<canvas/canvasRef class=input.class style=input.style/>
+
+<script>
+  let instance = null;
+
+  // Create p5 instance in instance mode, attached to our canvas
+  instance = new p5((p) => {
+    // Store original setup to inject canvas
+    const userSketch = input.sketch;
+
+    // Wrap to ensure canvas is created on our element
+    const originalSetup = p.setup;
+
+    // Call user's sketch function to set up their callbacks
+    userSketch(p);
+
+    // Store user's setup if they defined one
+    const userSetup = p.setup;
+
+    // Override setup to use our canvas ref
+    p.setup = () => {
+      // Create canvas attached to our ref element
+      const canvas = canvasRef();
+      const parent = canvas.parentElement;
+      const width = parent?.clientWidth || window.innerWidth;
+      const height = parent?.clientHeight || window.innerHeight;
+
+      p.createCanvas(width, height, canvas);
+
+      // Call user's setup after canvas creation
+      if (userSetup) {
+        userSetup();
+      }
+    };
+  });
+
+  // Cleanup on unmount using $signal
+  $signal.addEventListener("abort", () => {
+    if (instance) {
+      instance.remove();
+      instance = null;
+    }
+  });
+</script>
+
+<style>
+  canvas {
+    display: block;
+  }
+</style>

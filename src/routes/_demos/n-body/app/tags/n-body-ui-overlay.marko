@@ -1,0 +1,133 @@
+// UI overlay component - displays stats, controls, and keyboard hints
+// Pure Marko component, no p5.js dependency
+
+export interface Input {
+  bodies: number;
+  zoom: number;
+  spawned: number;
+  escaped: { success: number; failed: number };
+  blackhole: { active: boolean; exists: boolean } | null;
+  camera: { mode: string; paused: boolean; manual: boolean };
+}
+
+<div class="ui-overlay">
+  <div class="stats">
+    <div class="stat-row">
+      <span>Bodies: ${input.bodies}</span>
+      <span class="escaped">
+        <span class="success">${input.escaped.success}</span>
+        <span class="separator">-</span>
+        <span class="failed">${input.escaped.failed}</span>
+        <span class="label">escaped</span>
+      </span>
+    </div>
+    <div class="stat-row">Zoom: ${(input.zoom * 100).toFixed(0)}%</div>
+    <div class="stat-row">Total spawned: ${input.spawned}</div>
+    <div class="stat-row blackhole">
+      <if=input.blackhole>
+        <span class=(input.blackhole.active ? "active" : "dormant")>
+          Blackhole: ${input.blackhole.active ? "ACTIVE" : "dormant"} (B to toggle)
+        </span>
+      </if>
+      <else>
+        <span class="off">Blackhole: OFF (B to toggle)</span>
+      </else>
+    </div>
+  </div>
+
+  <div class="camera-info">
+    <div class="mode" class=(input.camera.paused ? "paused" : "")>
+      Camera: ${input.camera.mode} (${input.camera.manual ? input.camera.mode.toUpperCase() : "AUTO"})${input.camera.paused ? " [PAUSED]" : ""}
+    </div>
+    <div class="controls">Space: pause/play | 1-4: select mode | 0/A: auto</div>
+    <div class="legend">1:all  2:focus  3:com  4:blackhole</div>
+  </div>
+
+  <div class="hints">
+    Left-click: add body | Right-drag: pan | Scroll: zoom | L: toggle list
+  </div>
+</div>
+
+<style>
+  .ui-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    padding: 10px;
+    pointer-events: none;
+    font-family: monospace;
+    font-size: 12px;
+    color: #fff;
+    z-index: 100;
+  }
+
+  .stats {
+    margin-bottom: 10px;
+  }
+
+  .stat-row {
+    margin-bottom: 2px;
+  }
+
+  .escaped {
+    margin-left: 20px;
+  }
+
+  .escaped .success {
+    color: rgb(100, 255, 100);
+  }
+
+  .escaped .separator {
+    color: #fff;
+    margin: 0 3px;
+  }
+
+  .escaped .failed {
+    color: rgb(255, 100, 100);
+  }
+
+  .escaped .label {
+    color: #999;
+    margin-left: 8px;
+  }
+
+  .blackhole .active {
+    color: rgb(255, 0, 255);
+  }
+
+  .blackhole .dormant {
+    color: rgb(100, 100, 100);
+  }
+
+  .blackhole .off {
+    color: rgb(60, 60, 60);
+  }
+
+  .camera-info {
+    margin-bottom: 10px;
+  }
+
+  .camera-info .mode {
+    color: rgb(100, 255, 100);
+  }
+
+  .camera-info .mode.paused {
+    color: rgb(255, 200, 0);
+  }
+
+  .camera-info .controls {
+    color: #fff;
+    margin-top: 2px;
+  }
+
+  .camera-info .legend {
+    color: #999;
+    font-size: 10px;
+    margin-top: 2px;
+  }
+
+  .hints {
+    color: #fff;
+    margin-top: 10px;
+  }
+</style>

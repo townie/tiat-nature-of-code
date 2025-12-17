@@ -1,0 +1,41 @@
+// Body list component - displays list of bodies with masses
+// Pure Marko component with multi-column layout
+
+export interface Input {
+  bodies: import("../lib/types").Body[];
+  visible: boolean;
+}
+
+<if=input.visible>
+  <div class="body-list">
+    <for|body, i| of=input.bodies>
+      <div
+        class="body-item"
+        style=`color: rgb(${body.color[0]}, ${body.color[1]}, ${body.color[2]})`
+      >
+        Body ${i + 1}: mass = ${body.mass.toFixed(1)}
+      </div>
+    </for>
+  </div>
+</if>
+
+<style>
+  .body-list {
+    position: fixed;
+    top: 160px;
+    left: 10px;
+    font-family: monospace;
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    max-height: calc(100vh - 180px);
+    gap: 2px 20px;
+  }
+
+  .body-item {
+    white-space: nowrap;
+  }
+</style>
